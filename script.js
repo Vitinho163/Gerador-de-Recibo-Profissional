@@ -17,6 +17,22 @@ window.onload = () => {
         locale: "pt", dateFormat: "Y-m-d", altInput: true, altFormat: "d/m/Y", defaultDate: "today",
         onChange: atualizarRecibo
     });
+
+    const inputVias = document.getElementById('inputVias');
+    const toggleVias = document.getElementById('toggleVias');
+    const toggleCircle = document.getElementById('toggleCircle');
+    inputVias.addEventListener('change', () => {
+        if (inputVias.checked) {
+            toggleVias.classList.remove('bg-slate-300');
+            toggleVias.classList.add('bg-blue-500');
+            toggleCircle.classList.add('translate-x-6');
+        } else {
+            toggleVias.classList.remove('bg-blue-500');
+            toggleVias.classList.add('bg-slate-300');
+            toggleCircle.classList.remove('translate-x-6');
+        }
+    });
+
     atualizarRecibo();
 };
 
@@ -142,37 +158,130 @@ const validarCampos = () => {
 };
 
 const acaoImprimir = () => {
-    if(validarCampos()) window.print();
+    if (!validarCampos()) return;
+    const gerarDuas = document.getElementById('inputVias').checked;
+    const segunda = document.getElementById('segunda-via-impressao');
+    const labelPrimeira = document.getElementById('label-primeira-via');
+
+    if (gerarDuas) {
+        segunda.classList.remove('hidden');
+        if (labelPrimeira) labelPrimeira.classList.remove('hidden');
+    }
+    window.print();
+    if (gerarDuas) {
+        segunda.classList.add('hidden');
+        if (labelPrimeira) labelPrimeira.classList.add('hidden');
+    }
 };
 
-const acaoGerarPDF = () => {
-    if(!validarCampos()) return;
-    
-    const elemento = document.querySelector('.print-area');
+const acaoGerarPDF = async () => {
+    if (!validarCampos()) return;
+
+    const gerarDuas = document.getElementById('inputVias').checked;
     const nomeRecebedor = getVal('inputRecebedor').replace(/[^a-zA-Z0-9]/g, '_') || 'Prestador';
-    
-    const estiloOriginal = elemento.style.cssText;
-    
-    elemento.style.cssText = "display: block !important; margin: 0 !important; padding: 30px !important; border: 1px solid #e5e7eb !important; box-shadow: none !important; box-sizing: border-box;";
+    const original = document.querySelector('.print-area');
 
     const opt = {
-        margin:       5,
-        filename:     `Recibo_${nomeRecebedor}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { 
-            scale: 1.5,
+        margin: 8,
+        filename: `Recibo_${nomeRecebedor}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+            scale: 2,
             useCORS: true,
             allowTaint: true,
             scrollY: 0,
-            scrollX: 0
-        }, 
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            scrollX: 0,
+            backgroundColor: '#ffffff',
+            logging: false
+        },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
-    html2pdf().set(opt).from(elemento).save().finally(() => {
-        elemento.style.cssText = estiloOriginal;
-    });
+    if (!gerarDuas) {
+        html2pdf().set(opt).from(original).save();
+        return;
+    }
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+        const MARGIN = 8;
+        const A4_W = 210;
+        const contentW = A4_W - MARGIN * 2; // 194mm
+
+        // Converte mm para px (96dpi: 1mm = 3.7795px)
+        const MM_TO_PX = 3.7795;
+        const targetPxW = Math.round(contentW * MM_TO_PX); // ~733px
+
+        // Cria clone isolado com largura fixa para captura perfeita
+        const criarClone = () => {
+            const clone = original.cloneNode(true);
+            clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+            clone.style.cssText = [
+                'position:fixed',
+                'left:0',
+                'top:0',
+                `width:${targetPxW}px`,
+                'background:white',
+                'box-shadow:none',
+                'border:1px solid #e5e7eb',
+                'border-radius:12px',
+                'padding:40px 48px',
+                'box-sizing:border-box',
+                'z-index:99999',
+                'margin:0'
+            ].join('!important;') + '!important';
+            document.body.appendChild(clone);
+            return clone;
+        };
+
+        const capturar = async (el) => {
+            await new Promise(r => requestAnimationFrame(r));
+            await new Promise(r => requestAnimationFrame(r));
+            const canvas = await html2canvas(el, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                scrollY: 0,
+                scrollX: 0,
+                backgroundColor: '#ffffff',
+                width: el.offsetWidth,
+                height: el.offsetHeight,
+                logging: false
+            });
+            return canvas;
+        };
+
+        const addLabel = (doc, label) => {
+            doc.setFontSize(7);
+            doc.setTextColor(148, 163, 184);
+            doc.text(label, A4_W - MARGIN, MARGIN - 2, { align: 'right' });
+        };
+
+        const addReciboNaPagina = async (doc, label, isFirstPage) => {
+            const clone = criarClone();
+            const canvas = await capturar(clone);
+            document.body.removeChild(clone);
+
+            const imgData = canvas.toDataURL('image/jpeg', 0.98);
+            const ratio = canvas.height / canvas.width;
+            const imgH = contentW * ratio;
+
+            if (!isFirstPage) doc.addPage();
+            addLabel(doc, label);
+            doc.addImage(imgData, 'JPEG', MARGIN, MARGIN, contentW, imgH);
+        };
+
+        await addReciboNaPagina(pdf, '1\u00aa VIA \u2014 CLIENTE', true);
+        await addReciboNaPagina(pdf, '2\u00aa VIA \u2014 PRESTADOR', false);
+
+        pdf.save(`Recibo_${nomeRecebedor}.pdf`);
+    } catch(e) {
+        console.error('Erro ao gerar PDF:', e);
+    }
 };
+
 
 const atualizarRecibo = () => {
     const pagamento = document.querySelector('input[name="formaPagto"]:checked').value;
@@ -203,4 +312,24 @@ const atualizarRecibo = () => {
     const obs = getVal('inputObs');
     const blocoObs = document.getElementById('blocoObs');
     obs.trim() ? (blocoObs.classList.remove('hidden'), setTxt('outObs', obs, "")) : blocoObs.classList.add('hidden');
+
+    const setTxt2 = (id, txt, padrao = "_______________________") => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = txt || padrao;
+    };
+    setTxt2('out2Valor', getVal('inputValor'), "0,00");
+    setTxt2('out2ValorTexto', getVal('inputValor'), "0,00");
+    setTxt2('out2Pagador', getVal('inputPagador'));
+    setTxt2('out2CpfPagador', getVal('inputCpfPagador'), "___.___.___-__");
+    setTxt2('out2Recebedor', getVal('inputRecebedor'));
+    setTxt2('out2CpfRecebedor', getVal('inputCpfRecebedor'), "___.___.___-__");
+    setTxt2('out2Servico', getVal('inputServico'));
+    setTxt2('out2Pagamento', pagamento, "Dinheiro");
+    setTxt2('out2ComplementoPagto', comp, "");
+    setTxt2('out2Cidade', getVal('inputCidade'), "Francisco Morato");
+    setTxt2('out2Data', formatarData(getVal('inputData')), "___/___/_____");
+    const bloco2Obs = document.getElementById('bloco2Obs');
+    if (bloco2Obs) {
+        obs.trim() ? (bloco2Obs.classList.remove('hidden'), setTxt2('out2Obs', obs, "")) : bloco2Obs.classList.add('hidden');
+    }
 };

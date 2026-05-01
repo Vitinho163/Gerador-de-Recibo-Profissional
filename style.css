@@ -14,3 +14,113 @@ input, select, textarea { transition: all 0.3s ease; }
         width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 40px !important;
     }
 }
+
+@media print {
+    /* Esconde tudo, mostra apenas os recibos */
+    body > *:not(.max-w-7xl) { display: none !important; }
+    
+    /* Dentro do grid, esconde painel de form, mostra so recibo */
+    .max-w-7xl {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        gap: 0 !important;
+    }
+
+    /* Esconde o formulario */
+    .no-print { display: none !important; }
+
+    /* Coluna do recibo: tira sticky/flex e ocupa tudo */
+    .max-w-7xl > div:last-child {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    /* Recibo principal */
+    .print-area {
+        box-shadow: none !important;
+        border: 1px solid #e5e7eb !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 40px !important;
+        border-radius: 0 !important;
+        page-break-inside: avoid;
+    }
+
+    /* 2a via: exibida quando nao hidden */
+    #segunda-via-impressao {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    #segunda-via-impressao.hidden {
+        display: none !important;
+    }
+    #segunda-via-impressao .print-area {
+        margin-top: 0 !important;
+    }
+
+    /* Linha tracejada entre as vias */
+    #segunda-via-impressao > div:first-child {
+        margin: 12px 0 !important;
+    }
+}
+
+@media print {
+    body > *:not(.max-w-7xl):not(#segunda-via-impressao) { display: none !important; }
+
+    .max-w-7xl {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .no-print { display: none !important; }
+
+    .max-w-7xl > div:last-child {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .print-area {
+        box-shadow: none !important;
+        border: 1px solid #e5e7eb !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 40px !important;
+        border-radius: 8px !important;
+        page-break-inside: avoid;
+    }
+
+    #segunda-via-impressao {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    #segunda-via-impressao.hidden {
+        display: none !important;
+    }
+    #segunda-via-impressao .print-area {
+        margin-top: 0 !important;
+    }
+
+    #label-primeira-via {
+        display: block !important;
+    }
+    #label-primeira-via.hidden {
+        display: none !important;
+    }
+}
